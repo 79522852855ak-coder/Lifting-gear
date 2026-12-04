@@ -44,7 +44,7 @@ jobs:
 
       - name: Write project files
         run: |
-          mkdir -p app app/src/main app/src/main/assets app/src/main/java/com/ship/liftgear app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app app/src/main app/src/main/assets app/src/main/java/com/ship/liftgear app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/values
           cat > build.gradle <<'EOF_BUILD_GRADLE'
           plugins { id 'com.android.application' version '8.7.3' apply false }
           EOF_BUILD_GRADLE
@@ -1374,40 +1374,33 @@ jobs:
               }
           }
           EOF_APP_SRC_MAIN_JAVA_COM_SHIP_LIFTGEAR_UPDATER_JAVA
-          cat > app/src/main/res/drawable/ic_bg.xml <<'EOF_APP_SRC_MAIN_RES_DRAWABLE_IC_BG_XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#14171A" android:pathData="M0,0h108v108h-108z" />
-          </vector>
-          EOF_APP_SRC_MAIN_RES_DRAWABLE_IC_BG_XML
           cat > app/src/main/res/drawable/ic_fg.xml <<'EOF_APP_SRC_MAIN_RES_DRAWABLE_IC_FG_XML'
           <?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:strokeColor="#9AA1A8" android:strokeWidth="3" android:fillColor="#00000000"
-                  android:pathData="M52,20a4.5,4.5 0,0 1,4.5 4.5v4a4.5,4.5 0,0 1,-4.5 4.5a4.5,4.5 0,0 1,-4.5 -4.5v-4a4.5,4.5 0,0 1,4.5 -4.5z" />
-              <path android:strokeColor="#9AA1A8" android:strokeWidth="3" android:fillColor="#00000000"
-                  android:pathData="M52,30a2.5,2.5 0,0 1,2.5 2.5v6a2.5,2.5 0,0 1,-2.5 2.5a2.5,2.5 0,0 1,-2.5 -2.5v-6a2.5,2.5 0,0 1,2.5 -2.5z" />
-              <path android:strokeColor="#F08C00" android:strokeWidth="5" android:fillColor="#00000000"
-                  android:pathData="M46.5,46a5.5,5.5 0,1 0,11 0a5.5,5.5 0,1 0,-11 0" />
-              <path android:strokeColor="#F08C00" android:strokeWidth="7.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
-                  android:pathData="M52,51.5V64A12,12 0,0 1,28 64V58.5" />
-              <path android:strokeColor="#F08C00" android:strokeWidth="2.5" android:strokeLineCap="round" android:fillColor="#00000000"
-                  android:pathData="M28.5,57L49,54" />
-              <path android:fillColor="#1F7A3A" android:strokeColor="#14171A" android:strokeWidth="3"
-                  android:pathData="M59,72a12,12 0,1 0,24 0a12,12 0,1 0,-24 0" />
-              <path android:strokeColor="#FFFFFF" android:strokeWidth="3.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
-                  android:pathData="M65,72.5L69.5,77L77,68.5" />
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:fillColor="#00000000"
+                  android:pathData="M62,29 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+                  android:pathData="M57,39 L67,39" />
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+                  android:fillColor="#00000000"
+                  android:pathData="M62,34.5 L62,61 A13,13 0 0,1 36,61 Q36,56 40,53" />
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"
+                  android:pathData="M41,52.5 L60,48.5" />
           </vector>
           EOF_APP_SRC_MAIN_RES_DRAWABLE_IC_FG_XML
           cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF_APP_SRC_MAIN_RES_MIPMAP_ANYDPI_V26_IC_LAUNCHER_XML'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@drawable/ic_bg" />
+              <background android:drawable="@color/icon_bg" />
               <foreground android:drawable="@drawable/ic_fg" />
           </adaptive-icon>
           EOF_APP_SRC_MAIN_RES_MIPMAP_ANYDPI_V26_IC_LAUNCHER_XML
+          cat > app/src/main/res/values/colors.xml <<'EOF_APP_SRC_MAIN_RES_VALUES_COLORS_XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="icon_bg">#B4510F</color></resources>
+          EOF_APP_SRC_MAIN_RES_VALUES_COLORS_XML
 
       - name: Signing key from GitHub Secrets
         env:
