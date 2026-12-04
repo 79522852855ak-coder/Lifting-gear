@@ -187,6 +187,12 @@ jobs:
           .item h3{font-size:16px;font-weight:500;margin:0}
           .item small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
           .item small .w{color:var(--pri);font-weight:500}
+          .item small .swl{color:var(--ink);font-weight:500}
+          .info{background:#f2f5f3;border-radius:10px;padding:4px 12px;margin-bottom:8px}
+          .kv{display:flex;gap:12px;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+          .kv:first-child{border-top:0}
+          .kv span{color:var(--mute)}
+          .kv b{font-weight:500;text-align:right;overflow-wrap:anywhere}
           .item .flag{color:var(--bad);font-weight:500}
           .tick{width:52px;height:52px;border-radius:50%;border:2px solid #b9c3bd;display:flex;align-items:center;justify-content:center;flex:none}
           .tick svg{width:28px;height:28px;fill:#b9c3bd}
@@ -328,8 +334,11 @@ jobs:
           function rowHTML(it, showPlace) {
             const st = statusOf(it), r = S.round[it.id], sec = SECTIONS[it.s];
             const lastBad = sec.chk.some(ci => /^defect/i.test(it.prev[ci] || ''));
-            const bits = [sec.name];
-            if (showPlace) bits.unshift('<span class="w">📍 ' + esc(whereOf(it)) + '</span>');
+            const bits = [];
+            if (showPlace) bits.push('<span class="w">📍 ' + esc(whereOf(it)) + '</span>');
+            if (swlOf(it)) bits.push('<b class="swl">SWL ' + esc(swlOf(it)) + '</b>');
+            if (serialOf(it)) bits.push('S/N ' + esc(serialOf(it)));
+            bits.push(esc(sec.name));
             if (it.spot) bits.push(esc(it.spot));
             if (st === 'bad' && r) bits.push('<span class="flag">' + esc(sec.chk.filter(ci => r.m[ci] === 'bad').map(ci => sec.cols[ci]).join(', ') + (r.note ? ': ' + r.note : '')) + '</span>');
             else if (lastBad && st === 'todo') bits.push('<span class="flag">defect last time</span>');
@@ -369,6 +378,9 @@ jobs:
           }
           function renderRoundHeader() { if (view.page !== 'round') return; const keep = scrollY; renderRound(); scrollTo(0, keep); }
           const byId = id => S.items.find(x => x.id === id);
+          function swlOf(it) { const sec = SECTIONS[it.s], c = sec.cols.findIndex(h => /s\.?w\.?l/i.test(h)); if (c < 0) return ''; let v = (it.v[c] || '').trim(); if (!v || /^n\/?a$/i.test(v)) return ''; if (/tons/i.test(sec.cols[c]) && /^[\d.,]+$/.test(v)) v += ' T'; return v; }
+          function serialOf(it) { const c = SECTIONS[it.s].cols.findIndex(h => /serial/i.test(h)); const v = c >= 0 ? (it.v[c] || '').trim() : ''; return /^n\/?a$/i.test(v) ? '' : v; }
+          function infoPairs(it) { const sec = SECTIONS[it.s], rc = remCol(it.s); return sec.cols.map((h, ci) => [h, (it.v[ci] || '').trim(), ci]).filter(([h, v, ci]) => v && !sec.chk.includes(ci) && ci !== rc); }
           function searchItems(q) { const t = q.toLowerCase(); return S.items.filter(it => (it.v.join(' ') + ' ' + it.spot + ' ' + SECTIONS[it.s].name).toLowerCase().includes(t)); }
 
           /* ---------- item sheet ---------- */
@@ -382,12 +394,14 @@ jobs:
                 + '<button class="bad' + (m === 'bad' ? ' on' : '') + '" onclick="setMark(' + ci + ',\'bad\')">Defect</button>'
                 + '<button class="na' + (m === 'na' ? ' on' : '') + '" onclick="setMark(' + ci + ',\'na\')">N/A</button></div></div>'; }).join('');
             const fields = sec.cols.map((h, ci) => sec.chk.includes(ci) ? '' : '<div class="fld"><label>' + esc(h) + '</label><input value="' + esc(it.v[ci]) + '" onchange="setVal(\'' + it.id + '\',' + ci + ',this.value)"></div>').join('');
+            const info = infoPairs(it).map(([h, v]) => '<div class="kv"><span>' + esc(h) + '</span><b>' + esc(v) + '</b></div>').join('');
             modal('<div class="grab"></div><h2>' + esc(itemName(it)) + '</h2><div class="sub">' + esc(sec.name) + ' · 📍 ' + esc(whereOf(it)) + '</div>'
+              + (info ? '<div class="info">' + info + '</div>' : '')
               + checks
               + '<label>Defect / remark</label><textarea rows="2" id="nt" onchange="setNote(\'' + it.id + '\',this.value)">' + esc(r.note) + '</textarea>'
               + '<label>Exact spot (helps the next person find it)</label><input id="sp" value="' + esc(it.spot) + '" placeholder="e.g. top shelf, left of the door" onchange="setSpot(\'' + it.id + '\',this.value)">'
               + (HAS ? '<div class="photo">' + (it.photo ? '<img id="th-' + esc(it.photo) + '" alt="" onclick="Android.openPhoto(\'' + esc(it.photo) + '\')">' : '') + '<button class="btn" onclick="spotPhoto(\'' + it.id + '\')">📷 ' + (it.photo ? 'Retake photo' : 'Photo of the spot') + '</button></div>' : '')
-              + '<details' + (it.v.every(x => !x) ? ' open' : '') + '><summary>Form fields: ID, SWL, location, dates</summary>' + fields + '<div class="btns"><button class="btn r" onclick="delItem(\'' + it.id + '\')">Remove item</button></div></details>'
+              + '<details' + (it.v.every(x => !x) ? ' open' : '') + '><summary>Edit ID, SWL, serial, location, dates</summary>' + fields + '<div class="btns"><button class="btn r" onclick="delItem(\'' + it.id + '\')">Remove item</button></div></details>'
               + '<div class="btns"><button class="btn p big" onclick="sheetDone()">Done</button></div>');
             if (it.photo && HAS) Android.thumb(it.photo);
           }
