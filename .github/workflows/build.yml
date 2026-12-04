@@ -200,7 +200,9 @@ jobs:
           textarea{resize:none}
           .inl{display:flex;gap:8px}.inl .btn{width:80px;flex:none}
           .ord{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid #ECEEF0}.ord span{flex:1;font-size:15px}
-          .ord button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:18px}
+          .ord{transition:transform .15s;background:#fff;min-height:52px}.ord.drag{transition:none;position:relative;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:10px}
+          .handle{width:52px;height:48px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;flex:none}
+          .handle svg{width:24px;height:24px;stroke:var(--mut);stroke-width:2.4;stroke-linecap:round;fill:none}
           details.add{margin-top:12px;border-top:1px solid #ECEEF0;padding-top:10px}details.add summary{font-weight:600;min-height:36px}details.add .btn{margin-top:12px}
           .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end}
           .sheet{background:var(--bg);width:100%;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px 24px;position:relative}
@@ -558,14 +560,41 @@ jobs:
               + '<button class="btn line" onclick="backup()">Сохранить копию данных (файл)</button>'
               + '<button class="btn line" onclick="restore()">Восстановить из копии</button>'
               + (dmg.length ? '<button class="btn line" onclick="dropDamaged()">Убрать заменённые («Заказать») из реестра</button>' : '')
-              + '<h3 style="margin-top:16px">Порядок помещений</h3>' + rooms().filter(r => r.k !== NOWHERE).map((r, i, a) => '<div class="ord"><span>' + esc(r.name) + '</span><button onclick="moveRoom(' + i + ',-1)"' + (i ? '' : ' disabled') + ' aria-label="Выше">↑</button><button onclick="moveRoom(' + i + ',1)"' + (i < a.length - 1 ? '' : ' disabled') + ' aria-label="Ниже">↓</button></div>').join('')
+              + '<h3 style="margin-top:16px">Порядок помещений</h3><p class="mut">Перетащите за ≡ в том порядке, как обходите судно.</p><div id="ordList">' + rooms().filter(r => r.k !== NOWHERE).map(r => '<div class="ord" data-k="' + esc(r.k) + '"><span>' + esc(r.name) + '</span><span class="handle" aria-label="Перетащить">' + GRIP + '</span></div>').join('') + '</div>'
               + '<button class="btn red" style="margin-top:16px" onclick="newRound()">Начать новый обход</button>'
               + '<button class="btn line" onclick="checkUpdate(true)">Проверить обновления</button><p class="mut c">Build ' + (myBuild() || '–') + ' · работает без интернета</p></div></main>';
             $('view').innerHTML = h;
+            setupDrag();
+          }
+          const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+          function setupDrag() {
+            const list = $('ordList'); if (!list) return;
+            list.querySelectorAll('.handle').forEach(h => h.addEventListener('pointerdown', e => {
+              e.preventDefault();
+              const handle = e.currentTarget, row = handle.closest('.ord'), rows = [...list.children], from = rows.indexOf(row), n = rows.length;
+              const hgt = row.offsetHeight, startY = e.clientY + scrollY; let to = from, lastY = e.clientY, timer = null;
+              try { handle.setPointerCapture(e.pointerId); } catch (x) {}
+              row.classList.add('drag');
+              const update = () => {
+                const dy = lastY + scrollY - startY;
+                row.style.transform = 'translateY(' + dy + 'px)';
+                const t = Math.max(0, Math.min(n - 1, from + Math.round(dy / hgt)));
+                if (t !== to) { to = t; rows.forEach((r, i) => { if (r === row) return; let sh = 0; if (from < to && i > from && i <= to) sh = -hgt; if (from > to && i < from && i >= to) sh = hgt; r.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; }); }
+              };
+              const edge = () => { const sp = lastY < 90 ? -12 : lastY > innerHeight - 90 ? 12 : 0; if (sp) { scrollBy(0, sp); update(); } };
+              timer = setInterval(edge, 30);
+              const move = ev => { lastY = ev.clientY; update(); };
+              const end = () => {
+                clearInterval(timer); handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end);
+                const keys = rows.map(r => r.dataset.k); const [k] = keys.splice(from, 1); keys.splice(to, 0, k);
+                if (to !== from) { S.route = keys; save(); }
+                const y = scrollY; render(); scrollTo(0, y);
+              };
+              handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+            }));
           }
           function copyOrder() { const t = live().filter(it => st(it) === 'dmg').map(it => tagOf(it) + ' ' + SECTIONS[it.s].name + (swlOf(it) ? ', SWL ' + swlOf(it) : '') + ' — ' + (S.round[it.id].note || 'damaged')).join('\n'); if (HAS && Android.copyText) Android.copyText(t); else if (navigator.clipboard) navigator.clipboard.writeText(t); toast('Скопировано'); }
           function dropDamaged() { confirmBox('Убрать из реестра все позиции из «Заказать»? Делайте это, когда старое списано.', () => { const ids = new Set(live().filter(it => st(it) === 'dmg').map(it => it.id)); S.items = S.items.filter(it => !ids.has(it.id)); ids.forEach(id => delete S.round[id]); save(); render(); toast('Убрано: ' + ids.size); }); }
-          function moveRoom(i, d) { const keys = rooms().filter(r => r.k !== NOWHERE).map(r => r.k); const j = i + d; if (j < 0 || j >= keys.length) return; [keys[i], keys[j]] = [keys[j], keys[i]]; S.route = keys; save(); const y = scrollY; render(); scrollTo(0, y); }
           function newRound() { confirmBox('Начать новый обход? Отметки и «Ищу» очистятся. Реестр, новые места и исправления останутся.', () => { S.round = {}; S.visited = {}; S.started = today(); S.meta.date = today(); save(); go('home'); toast('Новый обход начат'); }); }
 
           /* ---------- форма .docx ---------- */
