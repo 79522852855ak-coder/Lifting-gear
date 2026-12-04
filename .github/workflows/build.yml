@@ -212,6 +212,11 @@ jobs:
           #toast.show{opacity:1;transform:none}
           #upd{display:none;align-items:center;gap:10px;background:#FFF0C2;padding:10px 14px;font-size:15px}#upd.show{display:flex}#upd span{flex:1}
           #upd button{background:var(--ink);color:#fff;border:0;border-radius:8px;min-height:44px;padding:0 14px;font-weight:700}#upd button:disabled{opacity:.5}
+          .seg{display:flex;background:#2A2F35;border-radius:12px;padding:4px;gap:4px}
+          .seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;color:#C9CDD2;font-weight:700;font-size:15px}
+          .seg button small{font-weight:500;font-size:12px;opacity:.85}.seg button.on{background:#fff;color:var(--ink)}
+          .zt{border:0;border-radius:14px;padding:6px 10px;font-size:13px;font-weight:700;min-height:34px;flex:none}.zt.m{background:#E3ECF7;color:#0B3D6B}.zt.d{background:#FFF0D6;color:#8A4A00}
+          .ord span:first-child{flex:1}
           </style>
           </head>
           <body>
@@ -335,6 +340,21 @@ jobs:
           }
           const rk = n => n.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
           const NOWHERE = '';
+          /* ---------- машина / палуба ---------- */
+          const ZN = { m: 'Машина', d: 'Палуба' };
+          const MACH = /\be\/r\b|^er\b|engine|workshop|eto|g\/e|motor\s*room|crane|emergency\s*exit|purifier|steering|e\.?c\.?r/i;
+          const DECK = /deck|bosun|midship|eta\s*box|lifeboat|forecastle|poop|mooring|hold/i;
+          function itemZone(it) { const t = (it.v[0] || '').trim(); return /^e(?!ta)/i.test(t) ? 'm' : 'd'; }
+          function zoneOf(k, items) {
+            if (S.zone && S.zone[k]) return S.zone[k];
+            const n = nameOf(k);
+            if (MACH.test(n)) return 'm';
+            if (DECK.test(n)) return 'd';
+            const list = items || live().filter(it => it.room === k);
+            const m = list.filter(it => itemZone(it) === 'm').length;
+            return m * 2 > list.length ? 'm' : 'd';
+          }
+          const inZone = it => !view.zone || (it.room && it.room !== NOWHERE ? zoneOf(it.room) : itemZone(it)) === view.zone;
 
           /* ---------- состояние ---------- */
           function fresh() {
@@ -348,6 +368,7 @@ jobs:
           try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
           if (!S || !S.items) { S = { names: {} }; S = Object.assign(fresh(), { names: S.names }); }
           S.items.forEach(it => { if (it.room && !S.names[it.room]) S.names[it.room] = it.room; });
+          S.zone = S.zone || {};
           function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Не удалось сохранить на телефоне!'); } }
           const byId = id => S.items.find(x => x.id === id);
           const skip = it => /^n\/?a$/i.test((it.v[0] || '').trim()) && it.v.slice(1).every(x => !x || /^n\/?a$/i.test(x));
@@ -387,7 +408,7 @@ jobs:
           function allRoomNames() { const set = new Map(); rooms().forEach(r => { if (r.k !== NOWHERE) set.set(r.k, r.name); }); Object.keys(S.names).forEach(k => { if (!set.has(k)) set.set(k, S.names[k]); }); return [...set.entries()]; }
 
           /* ---------- навигация ---------- */
-          let view = { page: 'home', room: null, filter: -1 };
+          let view = { page: 'home', room: null, filter: -1, zone: '' };
           function go(page, room) { view.page = page; if (room !== undefined) { view.room = room; view.filter = -1; } closeModal(); render(); scrollTo(0, 0); }
           window.handleBack = function () {
             if ($('modal').innerHTML) { closeModal(); return true; }
@@ -398,15 +419,19 @@ jobs:
 
           /* ---------- главный экран: помещения ---------- */
           function renderHome() {
-            const L = live(), nf = L.filter(found).length, pct = L.length ? nf / L.length * 100 : 0;
+            view.zone = S.zf || '';
+            const L = live().filter(inZone), nf = L.filter(found).length, pct = L.length ? nf / L.length * 100 : 0;
             const q = ($('q') && $('q').value || '').trim();
+            const zc = z => { const a = live().filter(it => (it.room && it.room !== NOWHERE ? zoneOf(it.room) : itemZone(it)) === z); return a.filter(found).length + '/' + a.length; };
             let h = '<header class="top"><div class="row"><span class="cap">F.ENG.23 · ОБХОД</span><span class="cap">начат ' + esc(ruDate(S.started)) + '</span></div>'
               + '<h1>Найдено ' + nf + ' из ' + L.length + '</h1><div class="meter"><i style="width:' + pct + '%"></i></div>'
-              + '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Номер на бирке: C21, E4, DS 15…" value="' + esc(q) + '" oninput="onSearch()" aria-label="Номер на бирке"></div></header>';
+              + '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Номер на бирке: C21, E4, DS 15…" value="' + esc(q) + '" oninput="onSearch()" aria-label="Номер на бирке"></div>'
+              + '<div class="seg"><button class="' + (!view.zone ? 'on' : '') + '" onclick="setZone(\'\')">Всё</button><button class="' + (view.zone === 'm' ? 'on' : '') + '" onclick="setZone(\'m\')">Машина <small>' + zc('m') + '</small></button><button class="' + (view.zone === 'd' ? 'on' : '') + '" onclick="setZone(\'d\')">Палуба <small>' + zc('d') + '</small></button></div></header>';
             h += '<div id="homeBody">' + homeBody(q) + '</div>';
             h += '<div class="foot"><button class="btn dark" onclick="go(\'report\')">Итог и форма</button></div>';
             $('view').innerHTML = h;
           }
+          function setZone(z) { S.zf = z; save(); renderHome(); }
           function onSearch() { const q = $('q').value.trim(); $('homeBody').innerHTML = homeBody(q); }
           function searchItems(q) { const t = q.toLowerCase().replace(/\s+/g, ''); return live().filter(it => (it.v.join(' ') + ' ' + tagOf(it)).toLowerCase().replace(/\s+/g, '').includes(t)); }
           function homeBody(q) {
@@ -416,23 +441,28 @@ jobs:
               return '<div class="list">' + list.map(it => '<button class="row-item" onclick="go(\'room\',\'' + jsq(it.room || NOWHERE) + '\')"><div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + ' · ' + esc(idLines(it).map(x => x[1]).join(' · ')) + '</span></div>' + badge(it) + '</button>').join('') + '</div>';
             }
             let h = '';
-            const sk = seeking();
+            const sk = seeking().filter(inZone);
             if (sk.length) h += '<div class="seek"><b>Ищу: ' + sk.length + '</b>' + sk.slice(0, 6).map(it => '<div>' + esc(tagOf(it)) + ' ' + esc(ONE[it.s]) + (swlOf(it) ? ' ' + esc(swlOf(it)) : '') + ' — не было в ' + esc(nameOf(it.room)) + '</div>').join('') + (sk.length > 6 ? '<div>и ещё ' + (sk.length - 6) + '…</div>' : '') + '<small>Нашли в другом месте? Откройте помещение, где он лежит → «+ Другое здесь».</small></div>';
-            h += '<div class="cap pad">ПОМЕЩЕНИЯ</div><div class="list">';
-            rooms().forEach(r => {
+            const rs = rooms().map(r => Object.assign(r, { z: r.k === NOWHERE ? '' : zoneOf(r.k, r.items) }));
+            const groups = view.zone ? [[view.zone, rs.filter(r => r.z === view.zone || (r.k === NOWHERE && r.items.some(inZone)))]] : [['m', rs.filter(r => r.z === 'm')], ['d', rs.filter(r => r.z === 'd')], ['', rs.filter(r => r.k === NOWHERE)]];
+            groups.forEach(([z, list]) => { if (!list.length) return;
+            h += (z ? '<div class="cap pad">' + ZN[z].toUpperCase() + '</div>' : '<div class="cap pad">БЕЗ МЕСТА</div>') + '<div class="list">';
+            list.forEach(r => {
+              if (r.k === NOWHERE) r = Object.assign({}, r, { items: r.items.filter(inZone) });
               const n = r.items.filter(found).length, done = n === r.items.length;
               const sk2 = r.items.filter(it => !found(it) && S.visited[r.k]).length;
               const types = [...new Set(r.items.map(it => SHORT[it.s].toLowerCase()))].slice(0, 3).join(', ');
               const dot = done ? '<span class="dot ok">' + TICK + '</span>' : n ? '<span class="dot part">…</span>' : '<span class="dot"></span>';
               h += '<button class="room" onclick="go(\'room\',\'' + jsq(r.k) + '\')">' + dot + '<span class="rt"><b>' + esc(r.name) + '</b><span class="mut">' + (sk2 ? sk2 + ' ищу · ' : '') + esc(r.k === NOWHERE ? 'отметьте там, где найдёте' : types) + '</span></span><span class="cnt">' + n + '/' + r.items.length + '</span></button>';
             });
-            return h + '</div>';
+            h += '</div>'; });
+            return h;
           }
           function badge(it) { const s = st(it); return s === 'ok' ? '<span class="dot ok">' + TICK + '</span>' : s === 'dmg' ? '<span class="dot bad">!</span>' : '<span class="dot"></span>'; }
           const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 
           /* ---------- помещение: сверка ---------- */
-          function roomItems() { return live().filter(it => (it.room || NOWHERE) === view.room); }
+          function roomItems() { return live().filter(it => (it.room || NOWHERE) === view.room && (view.room !== NOWHERE || inZone(it))); }
           function renderRoom() {
             const all = roomItems(), todo = all.filter(it => !found(it)), done = all.filter(found);
             const secs = [...new Set(todo.map(it => it.s))];
@@ -560,7 +590,7 @@ jobs:
               + '<button class="btn line" onclick="backup()">Сохранить копию данных (файл)</button>'
               + '<button class="btn line" onclick="restore()">Восстановить из копии</button>'
               + (dmg.length ? '<button class="btn line" onclick="dropDamaged()">Убрать заменённые («Заказать») из реестра</button>' : '')
-              + '<h3 style="margin-top:16px">Порядок помещений</h3><p class="mut">Перетащите за ≡ в том порядке, как обходите судно.</p><div id="ordList">' + rooms().filter(r => r.k !== NOWHERE).map(r => '<div class="ord" data-k="' + esc(r.k) + '"><span>' + esc(r.name) + '</span><span class="handle" aria-label="Перетащить">' + GRIP + '</span></div>').join('') + '</div>'
+              + '<h3 style="margin-top:16px">Порядок помещений</h3><p class="mut">Перетащите за ≡ в том порядке, как обходите судно.</p><div id="ordList">' + rooms().filter(r => r.k !== NOWHERE).map(r => { const z = zoneOf(r.k, r.items); return '<div class="ord" data-k="' + esc(r.k) + '"><span>' + esc(r.name) + '</span><button class="zt ' + z + '" onclick="flipZone(\'' + jsq(r.k) + '\')">' + ZN[z] + '</button><span class="handle" aria-label="Перетащить">' + GRIP + '</span></div>'; }).join('') + '</div><p class="mut">Нажмите «Машина» / «Палуба», чтобы перенести помещение в другую часть.</p>'
               + '<button class="btn red" style="margin-top:16px" onclick="newRound()">Начать новый обход</button>'
               + '<button class="btn line" onclick="checkUpdate(true)">Проверить обновления</button><p class="mut c">Build ' + (myBuild() || '–') + ' · работает без интернета</p></div></main>';
             $('view').innerHTML = h;
@@ -593,6 +623,7 @@ jobs:
               handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
             }));
           }
+          function flipZone(k) { S.zone[k] = zoneOf(k) === 'm' ? 'd' : 'm'; save(); const y = scrollY; render(); scrollTo(0, y); }
           function copyOrder() { const t = live().filter(it => st(it) === 'dmg').map(it => tagOf(it) + ' ' + SECTIONS[it.s].name + (swlOf(it) ? ', SWL ' + swlOf(it) : '') + ' — ' + (S.round[it.id].note || 'damaged')).join('\n'); if (HAS && Android.copyText) Android.copyText(t); else if (navigator.clipboard) navigator.clipboard.writeText(t); toast('Скопировано'); }
           function dropDamaged() { confirmBox('Убрать из реестра все позиции из «Заказать»? Делайте это, когда старое списано.', () => { const ids = new Set(live().filter(it => st(it) === 'dmg').map(it => it.id)); S.items = S.items.filter(it => !ids.has(it.id)); ids.forEach(id => delete S.round[id]); save(); render(); toast('Убрано: ' + ids.size); }); }
           function newRound() { confirmBox('Начать новый обход? Отметки и «Ищу» очистятся. Реестр, новые места и исправления останутся.', () => { S.round = {}; S.visited = {}; S.started = today(); S.meta.date = today(); save(); go('home'); toast('Новый обход начат'); }); }
